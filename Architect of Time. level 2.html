@@ -1,0 +1,142 @@
+```html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Архитекторы времени</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.2/p5.min.js"></script>
+    <style>
+        body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background: #e0e0e0; }
+        canvas { border: 2px solid #333; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
+    </style>
+</head>
+<body>
+<script>
+let projects = [];
+let selectedProject = null;
+let resources = 1000;
+let time = 0;
+let notifications = [];
+let architect = { x: 50, y: 50, size: 40, animFrame: 0 };
+let cityscape = [];
+
+function setup() {
+    createCanvas(800, 600);
+    // Инициализация проектов
+    projects.push({ id: 1, name: "Жилой дом", cost: 300, progress: 0, duration: 100, completed: false, type: "house" });
+    projects.push({ id: 2, name: "Мост", cost: 500, progress: 0, duration: 150, completed: false, type: "bridge" });
+    // Инициализация окружения (городской ландшафт)
+    for (let i = 0; i < 5; i++) {
+        cityscape.push({ x: random(100, 700), y: random(400, 550), type: random(["building", "tree"]), size: random(30, 80) });
+    }
+}
+
+function draw() {
+    background(180, 200, 220); // Небо с градиентом
+    // Отрисовка окружения
+    drawCityscape();
+    // Отрисовка персонажа
+    drawArchitect();
+    // Отрисовка интерфейса
+    drawInterface();
+    // Обновление прогресса проектов
+    drawProgress();
+}
+
+function drawCityscape() {
+    // Земля
+    fill(100, 150, 100);
+    rect(0, 400, width, 200);
+    // Здания и деревья
+    for (let item of cityscape) {
+        if (item.type === "building") {
+            fill(150, 150, 150);
+            rect(item.x, item.y, item.size, -item.size * 1.5);
+            fill(255, 255, 0);
+            for (let j = 0; j < 3; j++) {
+                rect(item.x + 5 + j * 15, item.y - 20, 10, 10);
+            }
+        } else {
+            fill(0, 100, 0);
+            ellipse(item.x + item.size / 2, item.y, item.size, item.size);
+            fill(139, 69, 19);
+            rect(item.x + item.size / 2 - 5, item.y, 10, item.size / 2);
+        }
+    }
+}
+
+function drawArchitect() {
+    // Анимация персонажа
+    architect.animFrame += 0.1;
+    let offset = sin(architect.animFrame) * 5;
+    fill(50, 50, 200);
+    ellipse(architect.x, architect.y + offset, architect.size, architect.size);
+    fill(255);
+    ellipse(architect.x - 10, architect.y + offset - 10, 10, 10);
+    ellipse(architect.x + 10, architect.y + offset - 10, 10, 10);
+    // Планшет в руках
+    fill(0);
+    rect(architect.x - 10, architect.y + offset + 10, 20, 10);
+}
+
+function drawInterface() {
+    // Ресурсы и время
+    textSize(16);
+    fill(0);
+    text(`Ресурсы: ${resources} | Время: ${time}`, 10, 20);
+    // Проекты
+    for (let i = 0; i < projects.length; i++) {
+        let y = 50 + i * 60;
+        fill(projects[i].completed ? 150 : selectedProject === projects[i] ? 100 : 200);
+        rect(10, y, 780, 50, 10);
+        fill(0);
+        text(`${projects[i].name} | Стоимость: ${projects[i].cost} | Прогресс: ${int(projects[i].progress)}%`, 20, y + 30);
+        // Иконка проекта
+        if (projects[i].type === "house") {
+            fill(200, 100, 100);
+            rect(700, y + 10, 30, 30);
+            triangle(700, y + 10, 730, y + 10, 715, y - 5);
+        } else {
+            fill(100, 100, 150);
+            arc(715, y + 25, 30, 30, PI, TWO_PI);
+        }
+    }
+    // Уведомления
+    for (let i = 0; i < notifications.length; i++) {
+        fill(0, 255, 0);
+        text(notifications[i], 10, 500 + i * 20);
+    }
+}
+
+function drawProgress() {
+    if (selectedProject && !selectedProject.completed) {
+        selectedProject.progress += 0.5;
+        time += 0.5;
+        if (selectedProject.progress >= selectedProject.duration) {
+            selectedProject.completed = true;
+            resources += selectedProject.cost * 1.5;
+            notifications.push(`Проект "${selectedProject.name}" завершен! Получено ${selectedProject.cost * 1.5} ресурсов.`);
+            selectedProject = null;
+        }
+    }
+    if (notifications.length > 5) notifications.shift();
+}
+
+function mousePressed() {
+    for (let i = 0; i < projects.length; i++) {
+        let y = 50 + i * 60;
+        if (mouseX > 10 && mouseX < 790 && mouseY > y && mouseY < y + 50 && !projects[i].completed) {
+            selectedProject = projects[i];
+            if (resources >= projects[i].cost) {
+                resources -= projects[i].cost;
+                notifications.push(`Проект "${projects[i].name}" начат!`);
+            } else {
+                notifications.push(`Недостаточно ресурсов для "${projects[i].name}"!`);
+            }
+        }
+    }
+}
+</script>
+</body>
+</html>
+```

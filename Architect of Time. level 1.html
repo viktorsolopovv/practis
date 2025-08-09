@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Архитекторы времени</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.2/p5.min.js"></script>
+    <style>
+        body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background: #f0f0f0; }
+        canvas { border: 2px solid #333; }
+    </style>
+</head>
+<body>
+<script>
+let projects = [];
+let selectedProject = null;
+let resources = 1000;
+let time = 0;
+let notifications = [];
+
+function setup() {
+    createCanvas(800, 600);
+    projects.push({ id: 1, name: "Жилой дом", cost: 300, progress: 0, duration: 100, completed: false });
+    projects.push({ id: 2, name: "Мост", cost: 500, progress: 0, duration: 150, completed: false });
+   }
+
+function drawProgress() {
+    if (selectedProject && !selectedProject.completed) {
+        selectedProject.progress += 0.5;
+        time += 0.5;
+        if (selectedProject.progress >= selectedProject.duration) {
+            selectedProject.completed = true;
+            const reward = Math.floor(selectedProject.cost * 1.5);
+            resources += reward;
+            notifications.push(`Проект "${selectedProject.name}" завершен! Получено ${reward} ресурсов.`);
+            selectedProject = null;
+            
+            // Проверяем, все ли проекты завершены
+            if (projects.every(p => p.completed)) {
+                notifications.push("Все проекты завершены! Поздравляем!");
+            }
+        }
+    }
+    if (notifications.length > 5) notifications.shift();
+}
+
+function mousePressed() {
+    for (let i = 0; i < projects.length; i++) {
+        let y = 50 + i * 60;
+        if (mouseX > 10 && mouseX < 790 && mouseY > y && mouseY < y + 50 && !projects[i].completed) {
+            if (resources >= projects[i].cost) {
+                selectedProject = projects[i];
+                resources -= projects[i].cost;
+                notifications.push(`Проект "${projects[i].name}" начат!`);
+            } else {
+                notifications.push(`Недостаточно ресурсов для "${projects[i].name}"!`);
+            }
+        }
+    }
+}
+
+function draw() {
+    background(220);
+    drawProgress();
+    
+    textSize(16);
+    fill(0);
+    text(`Ресурсы: ${resources} | Время: ${time}`, 10, 20);
+    
+    // Отображение проектов
+    for (let i = 0; i < projects.length; i++) {
+        let y = 50 + i * 60;
+        
+        // Цвет прямоугольника проекта
+        if (projects[i].completed) {
+            fill(150); // серый для завершенных
+        } else if (selectedProject === projects[i]) {
+            fill(100, 200, 100); // зеленый для выбранного
+        } else {
+            fill(200); // светлый серый для доступных
+        }
+        
+        rect(10, y, 780, 50);
+        fill(0);
+        text(`${projects[i].name} | Стоимость: ${projects[i].cost} | Прогресс: ${Math.floor(projects[i].progress)}%`, 20, y + 30);
+    }
+    
+    // Отображение уведомлений
+    for (let i = 0; i < notifications.length; i++) {
+        fill(0, 150, 0);
+        text(notifications[i], 10, 500 + i * 20);
+    }
+}
+</script>
+</body>
+</html>

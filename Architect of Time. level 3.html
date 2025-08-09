@@ -1,0 +1,232 @@
+```html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Архитекторы времени</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.2/p5.min.js"></script>
+    <style>
+        body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background: #e0e0e0; }
+        canvas { border: 2px solid #333; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
+    </style>
+</head>
+<body>
+<script>
+let projects = [];
+let selectedProject = null;
+let resources = 1000;
+let time = 0;
+let notifications = [];
+let architect = { x: 50, y: 50, size: 40, animFrame: 0 };
+let cityscape = [];
+let level = 1;
+let events = [];
+let gameState = "playing"; // "playing", "win", "lose"
+
+function setup() {
+    createCanvas(800, 600);
+    // Инициализация проектов по уровням
+    initProjects(level);
+    // Инициализация окружения
+    for (let i = 0; i < 5 + level; i++) {
+        cityscape.push({ x: random(100, 700), y: random(400, 550), type: random(["building", "tree"]), size: random(30, 80) });
+    }
+    // Инициализация событий
+    events.push({ time: random(50, 100), type: "resource_loss", value: 100, message: "Задержка поставок! Потеряно 100 ресурсов." });
+}
+
+function initProjects(level) {
+    projects = [];
+    if (level === 1) {
+        projects.push({ id: 1, name: "Жилой дом", cost: 300, progress: 0, duration: 100, completed: false, type: "house", reward: 450 });
+        projects.push({ id: 2, name: "Мост", cost: 500, progress: 0, duration: 150, completed: false, type: "bridge", reward: 750 });
+    } else if (level === 2) {
+        projects.push({ id: 3, name: "Офисное здание", cost: 700, progress: 0, duration: 200, completed: false, type: "office", reward: 1050 });
+        projects.push({ id: 4, name: "Парк", cost: 400, progress: 0, duration: 120, completed: false, type: "park", reward: 600 });
+    } else if (level === 3) {
+        projects.push({ id: 5, name: "Небоскрёб", cost: 1000, progress: 0, duration: 300, completed: false, type: "skyscraper", reward: 1500 });
+        projects.push({ id: 6, name: "Тоннель", cost: 800, progress: 0, duration: 250, completed: false, type: "tunnel", reward: 1200 });
+    }
+}
+
+function draw() {
+    background(180, 200, 220);
+    if (gameState === "playing") {
+        drawCityscape();
+        drawArchitect();
+        handleEvents();
+        drawProgress();
+        drawInterface();
+        checkGameState();
+    } else {
+        drawEndScreen();
+    }
+}
+
+function drawCityscape() {
+    fill(100, 150, 100);
+    rect(0, 400, width, 200);
+    for (let item of cityscape) {
+        if (item.type === "building") {
+            fill(150, 150, 150);
+            rect(item.x, item.y, item.size, -item.size * (level === 3 ? 2 : 1.5));
+            fill(255, 255, 0);
+            for (let j = 0; j < (level === 3 ? 5 : 3); j++) {
+                rect(item.x + 5 + j * 15, item.y - 20, 10, 10);
+            }
+        } else {
+            fill(0, 100, 0);
+            ellipse(item.x + item.size / 2, item.y, item.size, item.size);
+            fill(139, 69, 19);
+            rect(item.x + item.size / 2 - 5, item.y, 10, item.size / 2);
+        }
+    }
+}
+
+function drawArchitect() {
+    architect.animFrame += 0.1;
+    let offset = sin(architect.animFrame) * 5;
+    fill(50, 50, 200);
+    ellipse(architect.x, architect.y + offset, architect.size, architect.size);
+    fill(255);
+    ellipse(architect.x - 10, architect.y + offset - 10, 10, 10);
+    ellipse(architect.x + 10, architect.y + offset - 10, 10, 10);
+    fill(0);
+    rect(architect.x - 10, architect.y + offset + 10, 20, 10);
+}
+
+function drawInterface() {
+    textSize(16);
+    fill(0);
+    text(`Ресурсы: ${resources} | Время: ${time} | Уровень: ${level}`, 10, 20);
+    for (let i = 0; i < projects.length; i++) {
+        let y = 50 + i * 60;
+        fill(projects[i].completed ? 150 : selectedProject === projects[i] ? 100 : 200);
+        rect(10, y, 780, 50, 10);
+        fill(0);
+        text(`${projects[i].name} | Стоимость: ${projects[i].cost} | Прогресс: ${int(projects[i].progress)}% | Награда: ${projects[i].reward}`, 20, y + 30);
+        if (projects[i].type === "house") {
+            fill(200, 100, 100);
+            rect(700, y + 10, 30, 30);
+            triangle(700, y + 10, 730, y + 10, 715, y - 5);
+        } else if (projects[i].type === "bridge") {
+            fill(100, 100, 150);
+            arc(715, y + 25, 30, 30, PI, TWO_PI);
+        } else if (projects[i].type === "office") {
+            fill(120, 120, 120);
+            rect(700, y + 10, 30, 30);
+        } else if (projects[i].type === "park") {
+            fill(0, 150, 0);
+            ellipse(715, y + 25, 30, 30);
+        } else if (projects[i].type === "skyscraper") {
+            fill(80, 80, 120);
+            rect(700, y + 10, 30, 40);
+        } else {
+            fill(100, 100, 100);
+            rect(700, y + 10, 30, 20);
+        }
+    }
+    for (let i = 0; i < notifications.length; i++) {
+        fill(0, 255, 0);
+        text(notifications[i], 10, 500 + i * 20);
+    }
+}
+
+function drawProgress() {
+    if (selectedProject && !selectedProject.completed) {
+        selectedProject.progress += 0.5 * (level === 3 ? 0.8 : 1); // Замедление на высоком уровне
+        time += 0.5;
+        if (selectedProject.progress >= selectedProject.duration) {
+            selectedProject.completed = true;
+            resources += selectedProject.reward;
+            notifications.push(`Проект "${selectedProject.name}" завершен! Получено ${selectedProject.reward} ресурсов.`);
+            selectedProject = null;
+        }
+    }
+    if (notifications.length > 5) notifications.shift();
+}
+
+function handleEvents() {
+    for (let i = events.length - 1; i >= 0; i--) {
+        if (time >= events[i].time) {
+            if (events[i].type === "resource_loss") {
+                resources -= events[i].value;
+                notifications.push(events[i].message);
+            } else if (events[i].type === "time_delay") {
+                if (selectedProject) selectedProject.duration += events[i].value;
+                notifications.push(events[i].message);
+            }
+            events.splice(i, 1);
+            if (random(0, 1) < 0.3) {
+                let newEvent = random([
+                    { time: time + random(50, 100), type: "resource_loss", value: 100 * level, message: `Задержка поставок! Потеряно ${100 * level} ресурсов.` },
+                    { time: time + random(50, 100), type: "time_delay", value: 50 * level, message: `Погодные условия! Срок проекта увеличен на ${50 * level}.` }
+                ]);
+                events.push(newEvent);
+            }
+        }
+    }
+}
+
+function checkGameState() {
+    let allCompleted = projects.every(p => p.completed);
+    if (allCompleted && level < 3) {
+        level++;
+        initProjects(level);
+        notifications.push(`Уровень ${level} начат!`);
+        cityscape.push({ x: random(100, 700), y: random(400, 550), type: random(["building", "tree"]), size: random(30, 80) });
+    } else if (allCompleted && level === 3) {
+        gameState = "win";
+    }
+    if (resources < 0) {
+        gameState = "lose";
+    }
+}
+
+function drawEndScreen() {
+    fill(0, 150);
+    rect(0, 0, width, height);
+    fill(255);
+    textSize(32);
+    textAlign(CENTER);
+    text(gameState === "win" ? "Победа! Город восстановлен!" : "Поражение! Ресурсы исчерпаны!", width / 2, height / 2);
+    textSize(16);
+    text("Нажмите R для перезапуска", width / 2, height / 2 + 40);
+}
+
+function mousePressed() {
+    if (gameState === "playing") {
+        for (let i = 0; i < projects.length; i++) {
+            let y = 50 + i * 60;
+            if (mouseX > 10 && mouseX < 790 && mouseY > y && mouseY < y + 50 && !projects[i].completed) {
+                selectedProject = projects[i];
+                if (resources >= projects[i].cost) {
+                    resources -= projects[i].cost;
+                    notifications.push(`Проект "${projects[i].name}" начат!`);
+                } else {
+                    notifications.push(`Недостаточно ресурсов для "${projects[i].name}"!`);
+                }
+            }
+        }
+    }
+}
+
+function keyPressed() {
+    if (key === 'R' && gameState !== "playing") {
+        resources = 1000;
+        time = 0;
+        level = 1;
+        notifications = [];
+        events = [];
+        gameState = "playing";
+        initProjects(level);
+        cityscape = [];
+        for (let i = 0; i < 5; i++) {
+            cityscape.push({ x: random(100, 700), y: random(400, 550), type: random(["building", "tree"]), size: random(30, 80) });
+        }
+    }
+}
+</script>
+</body>
+</html>
+```
